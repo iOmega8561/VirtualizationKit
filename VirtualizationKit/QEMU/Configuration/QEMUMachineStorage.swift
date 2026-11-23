@@ -82,6 +82,10 @@ struct QEMUMachineStorage: Sendable {
 
     /// Returns the UEFI firmware image for an architecture.
     ///
+    /// The image in the helper bundle is compressed when the application was installed by the App
+    /// Store or TestFlight, and the emulator would read it as zeros. A plain copy is returned then
+    /// (see `UncompressedPayload`).
+    ///
     /// - Parameters:
     ///   - architecture: The architecture of the guest.
     ///   - secureBoot: Whether to return the Secure Boot capable build.
@@ -92,7 +96,9 @@ struct QEMUMachineStorage: Sendable {
         secureBoot: Bool,
         in helper: QEMUHelperBundle
     ) throws -> URL {
-        try helper.dataFile(named: Self.firmwareCodeName(for: architecture, secureBoot: secureBoot))
+        try UncompressedPayload.plainVersion(
+            of: helper.dataFile(named: Self.firmwareCodeName(for: architecture, secureBoot: secureBoot))
+        )
     }
 
     /// Returns the UEFI variable store for a firmware, creating it on first use.
@@ -118,7 +124,14 @@ struct QEMUMachineStorage: Sendable {
 
         let store = variableStore(for: architecture, secureBoot: secureBoot)
 
-        guard !FileManager.default.fileExists(atPath: store.path(percentEncoded: false)) else {
+        if FileManager.default.fileExists(atPath: store.path(percentEncoded: false)) {
+
+            // A store copied from a compressed template by an earlier version kept the compression,
+            // which the emulator cannot read. It is rewritten as a plain file, contents unchanged.
+            if UncompressedPayload.isCompressed(store) {
+                try UncompressedPayload.writePlainCopy(of: store, to: store)
+            }
+
             return store
         }
 
@@ -161,7 +174,9 @@ struct QEMUMachineStorage: Sendable {
     /// Copies a template into place, optionally extending the copy to a given size.
     ///
     /// The copy is prepared under a temporary name and moved into place only once complete, so a failure
-    /// never leaves a half-made store behind for the next start to pick up.
+    /// never leaves a half-made store behind for the next start to pick up. It is written from the
+    /// template's contents rather than with the system copy routines, which would keep the compression
+    /// of a template from an App Store or TestFlight installation (see `UncompressedPayload`).
     ///
     /// - Parameters:
     ///   - template: The file to copy.
@@ -173,7 +188,7 @@ struct QEMUMachineStorage: Sendable {
 
         do {
             try? FileManager.default.removeItem(at: partial)
-            try FileManager.default.copyItem(at: template, to: partial)
+            try UncompressedPayload.writePlainCopy(of: template, to: partial)
 
             if let size {
                 let fileHandle = try FileHandle(forWritingTo: partial)
