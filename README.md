@@ -67,7 +67,7 @@ Built on a sandboxed, embedded build of QEMU, for guests Apple Virtualization ca
 >    /bin/bash "${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/VirtualizationKit.framework/Resources/QEMUSupport/resign-embedded-helper.sh"
 >    ```
 >
->    That path works whether the framework comes from a project dependency or from a release. It moves the helper service out of the framework into your app's `Contents/XPCServices`, where launchd registers it in every kind of build (App Store and TestFlight included), and re-signs the helper, its launcher and its libraries with your identity and their own entitlements. Set `ENABLE_USER_SCRIPT_SANDBOXING = NO` for that target.
+>    That path works whether the framework comes from a project dependency or from a release. It moves the helper service out of the framework into your app's `Contents/XPCServices`, where launchd registers it in every kind of build (App Store and TestFlight included), gives it an identifier of your app's (`$(PRODUCT_BUNDLE_IDENTIFIER).QEMUHelper`, or the `QEMU_HELPER_BUNDLE_IDENTIFIER` build setting if you define one), and re-signs the helper, its launcher and its libraries with your identity and their own entitlements. Set `ENABLE_USER_SCRIPT_SANDBOXING = NO` for that target.
 > 3. Your app needs no additional entitlements for QEMU. If guests talk to devices on your local network, add `NSLocalNetworkUsageDescription` to its `Info.plist`.
 
 > [!NOTE]

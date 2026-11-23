@@ -32,14 +32,23 @@
 #  error = 3: No such process"), while development and Developer ID builds
 #  did.
 #
-#  This script moves the helper, then re-signs the nested code inside-out with
-#  the application's identity, each component with its own entitlements:
+#  The helper's bundle identifier, which is the name its service is looked up
+#  under and the name of its sandbox container, is changed to one of the
+#  application's own: QEMU_HELPER_BUNDLE_IDENTIFIER if the target defines it,
+#  otherwise "$(PRODUCT_BUNDLE_IDENTIFIER).QEMUHelper". Without that, every
+#  application embedding the framework ships a service named
+#  com.example.QEMUHelper, and all of them share one container while being
+#  signed by different teams.
+#
+#  This script moves and re-identifies the helper, reseals the framework
+#  without it (no entitlements, no --deep), then re-signs the helper's code
+#  inside-out with the application's identity, each component with its own
+#  entitlements:
 #
 #      1. the emulator libraries        (no entitlements)
 #      2. the software TPM, if present   (QEMUTPM.entitlements)
 #         and the launcher              (QEMULauncher.entitlements)
 #      3. the helper service bundle     (QEMUHelper.entitlements)
-#      4. the framework, now without it (no entitlements, no --deep)
 #
 #  The application itself is signed by Xcode after this phase, which seals
 #  Contents/XPCServices together with the rest of the bundle.
@@ -132,6 +141,21 @@ if [ ! -d "${HELPER}" ]; then
     echo "error: no QEMU helper in the frameworks of ${FRAMEWORKS_DIR} or in ${APP_XPC_DIR}."
     echo "error: Run this phase after \"Embed Frameworks\" and set ENABLE_USER_SCRIPT_SANDBOXING = NO for the target."
     exit 1
+fi
+
+# A new identifier for the helper, taken from the application's. The
+# framework reads it back from the embedded bundle, so nothing else changes.
+HELPER_IDENTIFIER="${QEMU_HELPER_BUNDLE_IDENTIFIER:-}"
+
+if [ -z "${HELPER_IDENTIFIER}" ] && [ -n "${PRODUCT_BUNDLE_IDENTIFIER:-}" ]; then
+    HELPER_IDENTIFIER="${PRODUCT_BUNDLE_IDENTIFIER}.QEMUHelper"
+fi
+
+if [ -n "${HELPER_IDENTIFIER}" ]; then
+    echo "Identifying the QEMU helper as ${HELPER_IDENTIFIER}"
+    /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier ${HELPER_IDENTIFIER}" "${HELPER}/Contents/Info.plist"
+else
+    echo "warning: no PRODUCT_BUNDLE_IDENTIFIER; the QEMU helper keeps its identifier"
 fi
 
 echo "Re-signing the QEMU helper with ${IDENTITY}"
