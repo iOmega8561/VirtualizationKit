@@ -52,7 +52,7 @@ Built on Apple's `Virtualization.framework`. It is the natural choice for macOS 
 ### QEMU
 Built on a sandboxed, embedded build of QEMU, for guests Apple Virtualization cannot run, most notably **Windows**.
 
-- **Process model.** The emulator runs in an XPC service embedded in the framework, never in your app's process. Files are opened by your app and handed over as open file descriptors, so the emulator never needs file-access entitlements of its own.
+- **Process model.** The emulator runs in an XPC service that the framework carries and your app hosts, never in your app's process. Files are opened by your app and handed over as open file descriptors, so the emulator never needs file-access entitlements of its own.
 - **Display.** A native Swift client renders the guest display; no third-party display libraries are linked into your app.
 - **Explicit hardware.** Nothing is derived from the guest operating system. A guest gets the disk interface, display device and clock it is given, so a machine keeps describing the same hardware in every release.
 - **Windows.** Windows has no virtio drivers until they are installed, so give it hardware it supports out of the box: an NVMe system disk, the install media on USB, `displayDevice: .virtioGPUWithFramebuffer`, `clock: .localTime` and `guestDrawsPointer: true` (see the example below). Once the virtio drivers are installed, set `displayDevice` to `.virtioGPU`.
@@ -67,7 +67,7 @@ Built on a sandboxed, embedded build of QEMU, for guests Apple Virtualization ca
 >    /bin/bash "${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/VirtualizationKit.framework/Resources/QEMUSupport/resign-embedded-helper.sh"
 >    ```
 >
->    That path works whether the framework comes from a project dependency or from a release. It re-signs the embedded helper, its launcher and its libraries with your identity and their own entitlements. Set `ENABLE_USER_SCRIPT_SANDBOXING = NO` for that target.
+>    That path works whether the framework comes from a project dependency or from a release. It moves the helper service out of the framework into your app's `Contents/XPCServices`, where launchd registers it in every kind of build (App Store and TestFlight included), and re-signs the helper, its launcher and its libraries with your identity and their own entitlements. Set `ENABLE_USER_SCRIPT_SANDBOXING = NO` for that target.
 > 3. Your app needs no additional entitlements for QEMU. If guests talk to devices on your local network, add `NSLocalNetworkUsageDescription` to its `Info.plist`.
 
 > [!NOTE]

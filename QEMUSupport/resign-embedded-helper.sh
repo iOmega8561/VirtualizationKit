@@ -24,14 +24,25 @@
 #  sandbox both reject that, and a plain re-sign of the framework (or a --deep
 #  one) drops the entitlements the helper and the launcher depend on.
 #
-#  This script re-signs the nested code inside-out with the application's
-#  identity, each component with its own entitlements:
+#  The helper is also moved out of the framework, into the application's own
+#  Contents/XPCServices folder. launchd registers the services in that folder
+#  when the application starts; a service inside a framework is only
+#  registered when the framework is loaded, and App Store and TestFlight
+#  builds were found not to get it registered at all ("failed lookup ...
+#  error = 3: No such process"), while development and Developer ID builds
+#  did.
+#
+#  This script moves the helper, then re-signs the nested code inside-out with
+#  the application's identity, each component with its own entitlements:
 #
 #      1. the emulator libraries        (no entitlements)
 #      2. the software TPM, if present   (QEMUTPM.entitlements)
 #         and the launcher              (QEMULauncher.entitlements)
 #      3. the helper service bundle     (QEMUHelper.entitlements)
-#      4. the framework itself          (no entitlements, no --deep)
+#      4. the framework, now without it (no entitlements, no --deep)
+#
+#  The application itself is signed by Xcode after this phase, which seals
+#  Contents/XPCServices together with the rest of the bundle.
 #
 #  The framework carries this script and the entitlements files in its
 #  Resources/QEMUSupport folder. Add a "Run Script" phase to the application
@@ -41,8 +52,9 @@
 #      /bin/bash "${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/VirtualizationKit.framework/Resources/QEMUSupport/resign-embedded-helper.sh"
 #
 #  The entitlements files are looked up next to this script. With user script
-#  sandboxing enabled, declare the embedded framework as an input and output of
-#  the phase, or disable sandboxing for it.
+#  sandboxing enabled, declare the embedded framework and the application's
+#  XPCServices folder as inputs and outputs of the phase, or disable
+#  sandboxing for it.
 
 set -euo pipefail
 
@@ -80,54 +92,70 @@ sign() {
 }
 
 FRAMEWORKS_DIR="${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}"
-FOUND=0
+APP_XPC_DIR="${TARGET_BUILD_DIR}/${XPCSERVICES_FOLDER_PATH}"
+HELPER="${APP_XPC_DIR}/QEMUHelper.xpc"
 
 for FRAMEWORK in "${FRAMEWORKS_DIR}"/*.framework; do
 
     [ -d "${FRAMEWORK}" ] || continue
 
-    HELPER="${FRAMEWORK}/Versions/Current/XPCServices/QEMUHelper.xpc"
-    [ -d "${HELPER}" ] || HELPER="${FRAMEWORK}/XPCServices/QEMUHelper.xpc"
-    [ -d "${HELPER}" ] || continue
+    # The real version directory, so that the move does not go through the
+    # Current symlink. Unversioned frameworks have none.
+    VERSION_DIR=$(cd "${FRAMEWORK}/Versions/Current" 2>/dev/null && pwd -P) || VERSION_DIR="${FRAMEWORK}"
+    EMBEDDED="${VERSION_DIR}/XPCServices/QEMUHelper.xpc"
+    [ -d "${EMBEDDED}" ] || continue
 
-    FOUND=1
-    echo "Re-signing the QEMU helper of $(basename "${FRAMEWORK}") with ${IDENTITY}"
+    echo "Moving the QEMU helper of $(basename "${FRAMEWORK}") into the application"
 
-    if [ -d "${HELPER}/Contents/Frameworks" ]; then
-        find "${HELPER}/Contents/Frameworks" -type f -name '*.dylib' -print0 \
-            | while IFS= read -r -d '' LIBRARY; do
-                sign "${LIBRARY}"
-            done
+    mkdir -p "${APP_XPC_DIR}"
+    rm -rf "${HELPER}"
+    /usr/bin/ditto "${EMBEDDED}" "${HELPER}"
+    rm -rf "${VERSION_DIR}/XPCServices"
+
+    if [ -L "${FRAMEWORK}/XPCServices" ]; then
+        rm -f "${FRAMEWORK}/XPCServices"
     fi
 
-    # The software TPM, present when the payload was built with it.
-    TPM="${HELPER}/Contents/MacOS/QEMUTPM"
-
-    if [ -f "${TPM}" ]; then
-        sign --entitlements "${TPM_ENTITLEMENTS}" "${TPM}"
-    fi
-
-    LAUNCHER="${HELPER}/Contents/MacOS/QEMULauncher"
-
-    if [ -f "${LAUNCHER}" ]; then
-        sign --entitlements "${LAUNCHER_ENTITLEMENTS}" "${LAUNCHER}"
-    else
-        echo "warning: no launcher in ${HELPER}"
-    fi
-
-    sign --entitlements "${HELPER_ENTITLEMENTS}" "${HELPER}"
-
-    # The framework's seal covers the helper, so it is signed last, and
-    # without --deep, which would replace the entitlements set above.
+    # The framework's seal covered the helper: reseal it without it, and
+    # without --deep.
     sign "${FRAMEWORK}"
 done
 
-# A host that runs this phase embeds the framework on purpose. Finding nothing
-# means the phase ran before the framework was embedded, or user script
-# sandboxing hid the build products from it; either way the application would
-# be unusable, so the build fails here rather than at the first start.
-if [ "${FOUND}" -eq 0 ]; then
-    echo "error: no embedded framework with a QEMU helper in ${FRAMEWORKS_DIR}."
+# A host that runs this phase embeds the framework on purpose. Incremental
+# builds may skip "Embed Frameworks", in which case the helper moved by an
+# earlier build is already in place and only needs signing. Finding it
+# nowhere means the phase ran before the framework was embedded, or user
+# script sandboxing hid the build products from it; either way the
+# application would be unusable, so the build fails here rather than at the
+# first start.
+if [ ! -d "${HELPER}" ]; then
+    echo "error: no QEMU helper in the frameworks of ${FRAMEWORKS_DIR} or in ${APP_XPC_DIR}."
     echo "error: Run this phase after \"Embed Frameworks\" and set ENABLE_USER_SCRIPT_SANDBOXING = NO for the target."
     exit 1
 fi
+
+echo "Re-signing the QEMU helper with ${IDENTITY}"
+
+if [ -d "${HELPER}/Contents/Frameworks" ]; then
+    find "${HELPER}/Contents/Frameworks" -type f -name '*.dylib' -print0 \
+        | while IFS= read -r -d '' LIBRARY; do
+            sign "${LIBRARY}"
+        done
+fi
+
+# The software TPM, present when the payload was built with it.
+TPM="${HELPER}/Contents/MacOS/QEMUTPM"
+
+if [ -f "${TPM}" ]; then
+    sign --entitlements "${TPM_ENTITLEMENTS}" "${TPM}"
+fi
+
+LAUNCHER="${HELPER}/Contents/MacOS/QEMULauncher"
+
+if [ -f "${LAUNCHER}" ]; then
+    sign --entitlements "${LAUNCHER_ENTITLEMENTS}" "${LAUNCHER}"
+else
+    echo "warning: no launcher in ${HELPER}"
+fi
+
+sign --entitlements "${HELPER_ENTITLEMENTS}" "${HELPER}"
