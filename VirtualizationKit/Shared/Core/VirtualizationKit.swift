@@ -28,8 +28,11 @@ public final class _VirtualizationKit: Sendable {
     /// The bundle identifier of this framework
     public let bundleIdentifier: String = "com.giusepperocco.VirtualizationKit"
     
-    /// The version string of this framework
     /// The version of the framework, as `year.release` (for example "2026.1"), from its bundle.
+    ///
+    /// Read from the `VZKitVersion` key rather than `CFBundleShortVersionString`: when an
+    /// application is uploaded to App Store Connect, Xcode's "Manage Version and Build Number"
+    /// option rewrites the version of every embedded bundle to that of the application.
     public let version: String
     
     /// The minimum macOS version supported as a guest operating system
@@ -59,7 +62,8 @@ public final class _VirtualizationKit: Sendable {
         // The identifier lookup fails as soon as an embedding application re-identifies the
         // framework, which would silently redirect every lookup to the main bundle.
         self.bundle = Bundle(identifier: bundleIdentifier) ?? Bundle(for: _VirtualizationKit.self)
-        self.version = bundle?.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "unknown"
+        self.version = (bundle?.object(forInfoDictionaryKey: "VZKitVersion")
+                        ?? bundle?.object(forInfoDictionaryKey: "CFBundleShortVersionString")) as? String ?? "unknown"
         self.supportDirectory = .applicationSupportDirectory.appendingPathComponent(bundleIdentifier)
     }
 }
