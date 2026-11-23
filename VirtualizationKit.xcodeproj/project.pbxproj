@@ -65,6 +65,7 @@
 		E32B5FEC30AB189B005A8B12 /* MIGRATION.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = MIGRATION.md; sourceTree = "<group>"; };
 		E32B65482CBA93C200FED006 /* VirtualizationKit.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = VirtualizationKit.framework; sourceTree = BUILT_PRODUCTS_DIR; };
 		E3A9CA892ECE3629001720F3 /* make-release.sh */ = {isa = PBXFileReference; lastKnownFileType = text.script.sh; path = "make-release.sh"; sourceTree = "<group>"; };
+		E3F1A0B12F1A00010020F006 /* VirtualizationKit-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "VirtualizationKit-Info.plist"; sourceTree = "<group>"; };
 		E3A9CA8A2ECE3629001720F3 /* README.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = README.md; sourceTree = "<group>"; };
 		E3C0DE072F1A00010020F006 /* QEMUHelper.xpc */ = {isa = PBXFileReference; explicitFileType = "wrapper.xpc-service"; includeInIndex = 0; path = QEMUHelper.xpc; sourceTree = BUILT_PRODUCTS_DIR; };
 		E3C0DE082F1A00010020F006 /* QEMULauncher */ = {isa = PBXFileReference; explicitFileType = "compiled.mach-o.executable"; includeInIndex = 0; path = QEMULauncher; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -136,6 +137,7 @@
 				E3C0DE0B2F1A00010020F006 /* QEMULauncher */,
 				E3D7E5000000002F2B000102 /* VirtualizationKitTests */,
 				E3C0DE092F1A00010020F006 /* QEMUSupport */,
+				E3F1A0B12F1A00010020F006 /* VirtualizationKit-Info.plist */,
 				E3A9CA892ECE3629001720F3 /* make-release.sh */,
 				E32B5FEC30AB189B005A8B12 /* MIGRATION.md */,
 				E3A9CA8A2ECE3629001720F3 /* README.md */,
@@ -450,6 +452,7 @@
 				DYLIB_INSTALL_NAME_BASE = "@rpath";
 				ENABLE_MODULE_VERIFIER = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "VirtualizationKit-Info.plist";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
 				INSTALL_PATH = "$(LOCAL_LIBRARY_DIR)/Frameworks";
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -492,6 +495,7 @@
 				DYLIB_INSTALL_NAME_BASE = "@rpath";
 				ENABLE_MODULE_VERIFIER = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "VirtualizationKit-Info.plist";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
 				INSTALL_PATH = "$(LOCAL_LIBRARY_DIR)/Frameworks";
 				LD_RUNPATH_SEARCH_PATHS = (

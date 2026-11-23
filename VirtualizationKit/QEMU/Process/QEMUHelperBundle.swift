@@ -18,8 +18,9 @@ import Foundation
 
 /// Locates the helper service and the emulator payload it carries.
 ///
-/// The service is an XPC bundle that ships next to this framework. It contains the launcher, the
-/// emulator libraries and the emulator's data files (firmware, option ROMs). Nothing about it is
+/// The service is an XPC bundle that ships with this framework and that the embedding application
+/// moves into its own bundle. It contains the launcher, the emulator libraries and the emulator's
+/// data files (firmware, option ROMs). Nothing about it is
 /// hard-coded apart from its file name: its identifier, which doubles as the name the service is
 /// reached under, is read from the bundle that is actually embedded. An application is therefore
 /// free to re-identify and re-sign it.
@@ -69,21 +70,25 @@ struct QEMUHelperBundle: Sendable {
 
     /// Finds the embedded service.
     ///
-    /// The framework's own bundle is searched first, since that is where the build places the service.
-    /// The application bundle is searched second, for applications that prefer to host it themselves.
+    /// The application bundle is searched first: `resign-embedded-helper.sh` moves the service
+    /// there, into `Contents/XPCServices`, because launchd registers the services of that folder
+    /// when the application starts, while a service inside a framework is registered only when
+    /// the framework is loaded, which App Store and TestFlight builds do not get. The framework's
+    /// own bundle, where the build places the service, is searched second, for applications that
+    /// do not run that phase.
     ///
     /// - Returns: The service bundle.
     /// - Throws: `VZKitError.qemuHelperUnavailable` if no service bundle with an identifier is found.
     static func locate() throws -> QEMUHelperBundle {
 
-        var candidates: [URL] = []
+        var candidates: [URL] = [
+            Bundle.main.bundleURL.appendingPathComponent("Contents/XPCServices", isDirectory: true)
+        ]
 
         if let framework = VirtualizationKit.bundle?.bundleURL {
             candidates.append(framework.appendingPathComponent("XPCServices", isDirectory: true))
             candidates.append(framework.appendingPathComponent("Versions/Current/XPCServices", isDirectory: true))
         }
-
-        candidates.append(Bundle.main.bundleURL.appendingPathComponent("Contents/XPCServices", isDirectory: true))
 
         for directory in candidates {
             let url = directory.appendingPathComponent(bundleName, isDirectory: true)
